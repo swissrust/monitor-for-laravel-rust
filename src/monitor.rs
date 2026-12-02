@@ -12,6 +12,7 @@ use crate::snapshot::{
 };
 
 const MOST_ROUTES: usize = 500;
+#[cfg(feature = "database")]
 const MOST_STATEMENTS: usize = 300;
 const MOST_WORK: usize = 300;
 const MOST_SLOW_REQUESTS: usize = 50;
@@ -33,6 +34,7 @@ struct Inner {
 #[derive(Debug, Clone, Copy)]
 struct Limits {
     slow_request_ms: f64,
+    #[cfg(feature = "database")]
     slow_query_ms: f64,
     blocking_ms: f64,
     minutes: usize,
@@ -85,6 +87,7 @@ impl Monitor {
             inner: Arc::new(Inner {
                 limits: Limits {
                     slow_request_ms: config.slow_request_ms as f64,
+                    #[cfg(feature = "database")]
                     slow_query_ms: config.slow_query_ms as f64,
                     blocking_ms: config.blocking_ms as f64,
                     minutes,
