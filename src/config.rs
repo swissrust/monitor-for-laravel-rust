@@ -1,14 +1,14 @@
 use laravel::config::Section;
 
 /// The monitor's configuration, read from the `MONITOR_*` environment variables.
-#[derive(Debug, Clone, Section)]
+#[derive(Clone, Section)]
 pub struct MonitorConfig {
     /// Whether the monitor measures anything.
     #[env("MONITOR_ENABLED", default = true)]
     pub enabled: bool,
     /// What a visitor presents to read the dashboard and its endpoints, as a bearer token. At
-    /// least 32 characters; a shorter one is ignored. Without one, they answer only while
-    /// `APP_DEBUG` is on.
+    /// least 32 characters; a shorter one is ignored. Without one, they answer only on
+    /// the developer's own machine.
     #[env("MONITOR_TOKEN")]
     pub token: Option<String>,
     /// How often each process samples its memory and runtime, in seconds.
@@ -51,5 +51,14 @@ impl MonitorConfig {
             .as_deref()
             .map(str::trim)
             .filter(|token| token.len() >= SHORTEST_TOKEN)
+    }
+}
+
+/// The configuration holds secrets, so its debug form names none of its values.
+impl std::fmt::Debug for MonitorConfig {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("MonitorConfig")
+            .finish_non_exhaustive()
     }
 }

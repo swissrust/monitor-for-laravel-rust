@@ -12,12 +12,17 @@ use crate::monitor::{Finished, Monitor};
 /// database.
 #[middleware]
 pub async fn measure_request(monitor: Inject<Monitor>, request: Request, next: Next) -> Response {
-    if request.path().starts_with("/_monitor") {
+    if request.path() == "/_monitor" || request.path().starts_with("/_monitor/") {
         return next.run(request).await;
     }
 
     let current = Arc::new(Current::default());
-    let method = request.method().to_string();
+    // A request may name any method it likes, and each new one would be a new route to count.
+    let method = match request.method().as_str() {
+        known @ ("GET" | "HEAD" | "POST" | "PUT" | "PATCH" | "DELETE" | "OPTIONS") => known,
+        _ => "OTHER",
+    }
+    .to_owned();
     let path = monitor.records_paths().then(|| request.path().to_owned());
     let in_flight = monitor.enter();
     let started = Instant::now();

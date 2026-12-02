@@ -45,6 +45,7 @@ mod config;
 pub mod dashboard;
 mod histogram;
 mod layer;
+mod local;
 mod measure;
 /// The middleware that measure each request. The provider registers them.
 pub mod middleware;

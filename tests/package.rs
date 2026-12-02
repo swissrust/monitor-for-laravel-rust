@@ -286,6 +286,60 @@ async fn the_measurements_answer_only_to_the_token_in_the_header(app: Applicatio
         .assert_header("cache-control", "no-store");
 }
 
+fn left_in_debug() -> Application {
+    configure(&[("APP_ENV", "production")]).create()
+}
+
+#[laravel::test(app = create)]
+async fn without_a_token_only_the_developers_own_browser_is_answered(app: Application) {
+    app.get("/_monitor/data")
+        .header("host", "attacker.example")
+        .await
+        .assert_not_found();
+    app.get("/_monitor/data")
+        .header("sec-fetch-site", "cross-site")
+        .await
+        .assert_not_found();
+    app.get("/_monitor/metrics")
+        .header("origin", "https://attacker.example")
+        .await
+        .assert_not_found();
+
+    app.get("/_monitor/data")
+        .header("host", "localhost:8000")
+        .await
+        .assert_ok();
+}
+
+#[laravel::test(app = left_in_debug)]
+async fn debug_left_on_in_production_opens_nothing(app: Application) {
+    app.get("/_monitor").await.assert_not_found();
+    app.get("/_monitor/data").await.assert_not_found();
+    app.get("/_monitor/metrics").await.assert_not_found();
+}
+
+#[laravel::test(app = create)]
+async fn a_made_up_method_is_not_a_route_of_its_own(app: Application) {
+    app.get("/nowhere").await;
+
+    let snapshot = snapshot_of(&app).await;
+
+    assert!(
+        snapshot["routes"]
+            .as_array()
+            .expect("routes")
+            .iter()
+            .all(|route| route["route"].as_str().is_some_and(|name| {
+                [
+                    "GET ", "HEAD ", "POST ", "PUT ", "PATCH ", "DELETE ", "OPTIONS ", "OTHER ",
+                ]
+                .iter()
+                .any(|method| name.starts_with(method))
+                    || name == "(other)"
+            }))
+    );
+}
+
 #[laravel::test(app = guarded_by_a_short_token)]
 async fn a_token_that_could_be_guessed_opens_nothing(app: Application) {
     app.get("/_monitor").await.assert_not_found();

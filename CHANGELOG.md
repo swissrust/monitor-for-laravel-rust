@@ -2,6 +2,14 @@
 
 All notable changes to this package are documented here. The package follows [semantic versioning](https://semver.org).
 
+## 1.0.1
+
+Security fixes from an audit of the package, and the first version numbered as stable.
+
+- `APP_DEBUG` alone opened `/_monitor/data` and `/_monitor/metrics` to everyone, on a server where it was left on and to any page in a developer's browser that pointed its own name at `127.0.0.1`. Without a token, the monitor now answers only in the `local` or `testing` environment, to a request made to `localhost`, an IP address, or the host of `APP_URL`, and not by another site.
+- Requests are counted under the usual HTTP methods, and every other method as `OTHER`. Before, a visitor could fill the 500 routes the monitor keeps with made-up methods of any length.
+- `MonitorConfig` no longer shows the token in its debug form.
+
 ## 0.3.0
 
 Security changes. Two of them change how the dashboard is opened.

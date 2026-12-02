@@ -50,12 +50,12 @@ MONITOR_TOKEN=a-long-random-string-of-32-or-more-characters
 
 The endpoints take the token as a bearer token only, so it never ends up in an access log. A link can carry it after a `#`, which browsers don't send to the server: `/_monitor#token=...`.
 
-Without a token, the dashboard answers only while `APP_DEBUG` is on. Everyone else gets a 404.
+Without a token, the dashboard answers only on your own machine: while `APP_DEBUG` is on, `APP_ENV` is `local` or `testing`, and the request was made to `localhost`, an IP address, or the host of `APP_URL`, and not by a page on another site. Everyone else gets a 404. `APP_DEBUG` alone opens nothing, since it gets left on.
 
 An application without a database disables the default feature:
 
 ```toml
-monitor-for-laravel-rust = { version = "0.3", default-features = false }
+monitor-for-laravel-rust = { version = "1", default-features = false }
 ```
 
 ## What it measures

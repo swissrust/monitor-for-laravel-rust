@@ -4,13 +4,14 @@ use laravel::http::{Next, Request, Response, middleware};
 use laravel::prelude::*;
 
 use crate::config::MonitorConfig;
+use crate::local::is_asked_locally;
 use crate::monitor::Monitor;
 use crate::sampler::read_others;
 use crate::snapshot::{Overview, Snapshot};
 
 /// Lets a request read the measurements when it presents `MONITOR_TOKEN` as a bearer token, or
-/// while `APP_DEBUG` is on. Anyone else gets a 404, which doesn't tell them that there is a
-/// monitor.
+/// while the application runs on its developer's machine. Anyone else gets a 404, which doesn't
+/// tell them that there is a monitor.
 ///
 /// The token is only read from the `Authorization` header. In an address it would end up in
 /// access logs, the browser's history, and the `Referer` of the next page.
@@ -25,11 +26,19 @@ pub async fn authorize(
         _ => false,
     };
 
-    if !presented && !laravel::config::config().app.debug {
+    if !presented && !(opens_without_a_token() && is_asked_locally(&request, "")) {
         laravel::abort!(404);
     }
 
     Ok(next.run(request).await)
+}
+
+/// Whether the application runs where only its developer reaches it: `APP_DEBUG` on, in the
+/// `local` or `testing` environment. `APP_DEBUG` alone isn't enough, since it gets left on.
+pub(crate) fn opens_without_a_token() -> bool {
+    let app = &laravel::config::config().app;
+
+    app.debug && matches!(app.env.as_str(), "local" | "testing")
 }
 
 /// Lets a request reach the dashboard's page when there is a way in at all. The page holds no
@@ -40,7 +49,7 @@ pub async fn reach(
     request: Request,
     next: Next,
 ) -> laravel::Result<Response> {
-    if config.usable_token().is_none() && !laravel::config::config().app.debug {
+    if config.usable_token().is_none() && !opens_without_a_token() {
         laravel::abort!(404);
     }
 
