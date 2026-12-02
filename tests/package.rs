@@ -308,7 +308,7 @@ fn reporting() -> Application {
     configure(&[
         ("APP_NAME", "Shop"),
         ("MONITOR_MAIL_TO", "ops@shop.example"),
-        ("MCP_TOKEN", "agent"),
+        ("MCP_TOKEN", "agent-agent-agent-agent-agent-agent"),
     ])
     .with_providers(|providers| {
         providers.add(mcp::McpServiceProvider);
@@ -325,7 +325,7 @@ async fn the_summary_is_printed_mailed_and_told_to_agents(app: Application) {
     let report = app.command("monitor:report --mail").await;
     let answer: serde_json::Value = app
         .post("/api/mcp")
-        .header("authorization", "Bearer agent")
+        .header("authorization", "Bearer agent-agent-agent-agent-agent-agent")
         .json(serde_json::json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": { "name": "monitor_summary" } }))
         .await
         .assert_ok()
