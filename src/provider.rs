@@ -85,13 +85,25 @@ impl ServiceProvider for MonitorServiceProvider {
             monitor.record_query(
                 &query.sql,
                 &query.connection,
-                query.location.to_string(),
+                without_home(&query.location.to_string()),
                 elapsed.as_secs_f64() * 1000.0,
             );
         });
 
         Ok(())
     }
+}
+
+/// A location inside a dependency, without the directory of the machine that built the binary,
+/// which says nothing about the application and may name a person.
+#[cfg(feature = "database")]
+fn without_home(location: &str) -> String {
+    const REGISTRY: &str = "/registry/src/";
+
+    location
+        .find(REGISTRY)
+        .and_then(|at| location[at + REGISTRY.len()..].split_once('/'))
+        .map_or_else(|| location.to_owned(), |(_index, inside)| inside.to_owned())
 }
 
 /// Where processes share their snapshots. Tests share nothing unless they name a directory.
@@ -101,5 +113,24 @@ fn directory_of(config: &Config, monitor: &MonitorConfig) -> Option<PathBuf> {
         Some(directory) => Some(config.app.storage_path(directory)),
         None if config.app.env.as_str() == "testing" => None,
         None => Some(config.app.storage_path("monitor")),
+    }
+}
+
+#[cfg(all(test, feature = "database"))]
+mod tests {
+    use super::without_home;
+
+    #[test]
+    fn a_location_inside_a_dependency_loses_the_builders_directory() {
+        assert_eq!(
+            without_home(
+                "/Users/someone/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/laravel-rust-0.1.4/src/session/database.rs:97:26"
+            ),
+            "laravel-rust-0.1.4/src/session/database.rs:97:26"
+        );
+        assert_eq!(
+            without_home("src/http/handlers/todos.rs:24:10"),
+            "src/http/handlers/todos.rs:24:10"
+        );
     }
 }

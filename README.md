@@ -1,5 +1,7 @@
 # Monitor for Laravel Rust
 
+[![crates.io](https://img.shields.io/crates/v/monitor-for-laravel-rust.svg)](https://crates.io/crates/monitor-for-laravel-rust)
+[![docs.rs](https://img.shields.io/docsrs/monitor-for-laravel-rust)](https://docs.rs/monitor-for-laravel-rust)
 [![tests](https://github.com/swissrust/monitor-for-laravel-rust/actions/workflows/tests.yml/badge.svg)](https://github.com/swissrust/monitor-for-laravel-rust/actions/workflows/tests.yml)
 [![license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE.md)
 
@@ -7,10 +9,13 @@ A production monitor for [Laravel for Rust](https://github.com/laravel/rust-fram
 
 A PHP process lives for one request. A Rust process serves requests for weeks, so the questions change: does its memory grow, does code block its threads, which routes are slow at the 99th percentile? The monitor answers them from inside the process, and it aggregates instead of recording each request, so you can leave it on.
 
-![The monitor's dashboard](art/dashboard.png)
+![The monitor's dashboard](https://raw.githubusercontent.com/swissrust/monitor-for-laravel-rust/main/art/dashboard.png)
+
+The screenshots show a release build of a small application under generated traffic, with one route that blocks, one that fails every sixth time, and one that is slow.
 
 - [Installation](#installation)
 - [What it measures](#what-it-measures)
+- [The four tables](#the-four-tables)
 - [Reading the dashboard](#reading-the-dashboard)
 - [Prometheus](#prometheus)
 - [Several processes](#several-processes)
@@ -22,11 +27,10 @@ A PHP process lives for one request. A Rust process serves requests for weeks, s
 
 ## Installation
 
-Add the crate, with a path or Git dependency until it is on crates.io:
+Add the crate:
 
-```toml
-[dependencies]
-monitor-for-laravel-rust = { git = "https://github.com/swissrust/monitor-for-laravel-rust" }
+```shell
+cargo add monitor-for-laravel-rust
 ```
 
 Register the provider in `src/app.rs`:
@@ -49,7 +53,7 @@ Without a token, the dashboard answers only while `APP_DEBUG` is on. Everyone el
 An application without a database disables the default feature:
 
 ```toml
-monitor-for-laravel-rust = { git = "...", default-features = false }
+monitor-for-laravel-rust = { version = "0.1", default-features = false }
 ```
 
 ## What it measures
@@ -70,6 +74,32 @@ It also keeps:
 - **Samples of the process**, every ten seconds: memory, alive tasks, the runtime's queue, and the scheduler delay.
 
 Routes are counted by their pattern, such as `GET /users/{user}`, so a million users don't make a million rows.
+
+## The four tables
+
+### Routes
+
+Each route's percentiles, and what a query log can't tell you: how much of the time the route held a thread. Below, `/export` spends 98% of its time on the thread and held it for 125 ms at a stretch, so it is flagged as blocking. `/reports/{report}` takes as long but waits the whole time, which is harmless.
+
+![The routes table](https://raw.githubusercontent.com/swissrust/monitor-for-laravel-rust/main/art/routes.png)
+
+### Slow requests
+
+The latest requests over the limit. A slow request with almost no time on the thread and little time in the database, as here, waited for something else: an outgoing request, a lock, a sleep.
+
+![The slow requests table](https://raw.githubusercontent.com/swissrust/monitor-for-laravel-rust/main/art/slow.png)
+
+### Queries
+
+Statements by the total time the database spent on them, with the line of your code that builds each. The top of this list is where an index or a cache pays off most. Here the session's own statements lead, which is what the database session driver costs.
+
+![The queries table](https://raw.githubusercontent.com/swissrust/monitor-for-laravel-rust/main/art/queries.png)
+
+### Jobs and tasks
+
+Runs, failures, and durations of each job and scheduled task.
+
+![The jobs table](https://raw.githubusercontent.com/swissrust/monitor-for-laravel-rust/main/art/work.png)
 
 ## Reading the dashboard
 
@@ -145,7 +175,7 @@ The overhead has not been benchmarked yet. Measure it in your application before
 
 ## Privacy
 
-The monitor never stores bound query values, headers, bodies, or the session. It stores route patterns, SQL with placeholders, and the names of jobs. A request's path is stored only with `MONITOR_RECORD_PATHS=true`, and never with its query string.
+The monitor never stores bound query values, headers, bodies, or the session. It stores route patterns, SQL with placeholders, the place in the code that builds each statement, and the names of jobs. A place inside a dependency is stored without the directory of the machine that built the binary. A request's path is stored only with `MONITOR_RECORD_PATHS=true`, and never with its query string.
 
 ## Limits
 
