@@ -77,6 +77,10 @@ td .where { color: var(--muted); font-size: 12px; display: block; }
   <span id="build"></span>
   <span class="spacer"></span>
   <span class="note" id="status">Loading…</span>
+  <form id="signin" hidden>
+    <input id="token" type="password" autocomplete="off" aria-label="Token" placeholder="MONITOR_TOKEN" style="font:inherit;padding:4px 8px;border-radius:6px;border:1px solid currentColor;background:transparent;color:inherit">
+    <button>Open</button>
+  </form>
   <button id="pause" aria-pressed="false">Pause</button>
 </header>
 <main>
@@ -89,7 +93,15 @@ td .where { color: var(--muted); font-size: 12px; display: block; }
 </main>
 <script>
 const BOUNDS = [1, 2.5, 5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000];
-const token = new URLSearchParams(location.search).get("token");
+// The token never travels in an address the server sees: it comes in after the `#`, or is typed
+// in, and is kept for this tab only.
+let token = sessionStorage.getItem("monitor-token");
+const handed = new URLSearchParams(location.hash.slice(1)).get("token");
+if (handed) {
+  token = handed;
+  sessionStorage.setItem("monitor-token", token);
+  history.replaceState(null, "", location.pathname);
+}
 const state = { overview: null, process: null, tab: "routes", sort: {}, paused: false };
 const $ = (id) => document.getElementById(id);
 const esc = (text) => String(text ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -347,7 +359,10 @@ function render() {
 async function load() {
   if (state.paused) return;
   try {
-    const response = await fetch("/_monitor/data" + (token ? "?token=" + encodeURIComponent(token) : ""), { headers: { accept: "application/json" } });
+    const headers = { accept: "application/json" };
+    if (token) headers.authorization = "Bearer " + token;
+    const response = await fetch("/_monitor/data", { headers });
+    if (response.status === 404 || response.status === 401) { askForTheToken(); return; }
     if (!response.ok) throw new Error(response.status);
     state.overview = await response.json();
     $("status").textContent = "Updated " + clockSeconds(Date.now());
@@ -356,6 +371,23 @@ async function load() {
     $("status").textContent = "Couldn't load (" + error.message + ")";
   }
 }
+
+function askForTheToken() {
+  sessionStorage.removeItem("monitor-token");
+  state.paused = true;
+  $("status").textContent = token ? "That token isn't the right one." : "Enter the token to read the measurements.";
+  $("signin").hidden = false;
+  $("token").focus();
+}
+$("signin").addEventListener("submit", (event) => {
+  event.preventDefault();
+  token = $("token").value.trim();
+  sessionStorage.setItem("monitor-token", token);
+  $("token").value = "";
+  $("signin").hidden = true;
+  state.paused = false;
+  load();
+});
 
 $("process").addEventListener("change", (event) => { state.process = event.target.value; render(); });
 $("pause").addEventListener("click", (event) => {

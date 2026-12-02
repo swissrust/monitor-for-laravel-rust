@@ -6,8 +6,9 @@ pub struct MonitorConfig {
     /// Whether the monitor measures anything.
     #[env("MONITOR_ENABLED", default = true)]
     pub enabled: bool,
-    /// What a visitor presents to read the dashboard and its endpoints, as a bearer token or as
-    /// the `token` query parameter. Without one, they answer only while `APP_DEBUG` is on.
+    /// What a visitor presents to read the dashboard and its endpoints, as a bearer token. At
+    /// least 32 characters; a shorter one is ignored. Without one, they answer only while
+    /// `APP_DEBUG` is on.
     #[env("MONITOR_TOKEN")]
     pub token: Option<String>,
     /// How often each process samples its memory and runtime, in seconds.
@@ -38,4 +39,17 @@ pub struct MonitorConfig {
     /// addresses, separated by commas.
     #[env("MONITOR_MAIL_TO")]
     pub mail_to: Option<String>,
+}
+
+/// The fewest characters a token may have. A short one can be guessed by trying.
+pub(crate) const SHORTEST_TOKEN: usize = 32;
+
+impl MonitorConfig {
+    /// The token, when it is long enough to be one.
+    pub(crate) fn usable_token(&self) -> Option<&str> {
+        self.token
+            .as_deref()
+            .map(str::trim)
+            .filter(|token| token.len() >= SHORTEST_TOKEN)
+    }
 }

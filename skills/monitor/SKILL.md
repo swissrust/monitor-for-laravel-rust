@@ -9,7 +9,7 @@ The monitor measures every request, query, job, and scheduled task in the proces
 
 ## Where to look
 
-- `/_monitor`: the dashboard. Open while `APP_DEBUG` is on; otherwise it needs `MONITOR_TOKEN` as a bearer token or `?token=`.
+- `/_monitor`: the dashboard. Open while `APP_DEBUG` is on; otherwise it needs `MONITOR_TOKEN` (at least 32 characters), which the page asks for. The endpoints take it as a bearer token only.
 - `/_monitor/metrics`: the same numbers for Prometheus.
 - `laravel monitor:report`: the summary on the command line. `--json` for tools, `--mail` to send it.
 - `monitor::summary().await?`: the summary in code.

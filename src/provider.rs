@@ -36,6 +36,15 @@ impl ServiceProvider for MonitorServiceProvider {
             return;
         }
 
+        if config
+            .token
+            .as_deref()
+            .is_some_and(|token| !token.trim().is_empty())
+            && config.usable_token().is_none()
+        {
+            tracing::warn!(target: "monitor", "MONITOR_TOKEN is shorter than {} characters and is ignored. Use a long random one.", crate::config::SHORTEST_TOKEN);
+        }
+
         app.discover(env!("CARGO_CRATE_NAME"));
         crate::tools::register();
         mcp::skill("monitor", include_str!("../skills/monitor/SKILL.md"));
@@ -54,8 +63,10 @@ impl ServiceProvider for MonitorServiceProvider {
             .immediately();
 
         app.routing().web(|route| {
-            route.middleware(dashboard::authorize).group(|route| {
+            route.middleware(dashboard::reach).group(|route| {
                 route.get("/_monitor", dashboard::show);
+            });
+            route.middleware(dashboard::authorize).group(|route| {
                 route.get("/_monitor/data", dashboard::data);
                 route.get("/_monitor/metrics", dashboard::metrics);
             });

@@ -42,18 +42,20 @@ Application::configure()
     })
 ```
 
-Set a token in production, and open `/_monitor?token=...`:
+Set a token of at least 32 characters in production, and open `/_monitor`, which asks for it:
 
 ```ini
-MONITOR_TOKEN=a-long-random-string
+MONITOR_TOKEN=a-long-random-string-of-32-or-more-characters
 ```
+
+The endpoints take the token as a bearer token only, so it never ends up in an access log. A link can carry it after a `#`, which browsers don't send to the server: `/_monitor#token=...`.
 
 Without a token, the dashboard answers only while `APP_DEBUG` is on. Everyone else gets a 404.
 
 An application without a database disables the default feature:
 
 ```toml
-monitor-for-laravel-rust = { version = "0.1", default-features = false }
+monitor-for-laravel-rust = { version = "0.3", default-features = false }
 ```
 
 ## What it measures
@@ -188,7 +190,7 @@ Processes on other machines don't share a directory. Scrape each machine with Pr
 | Variable | Default | |
 | --- | --- | --- |
 | `MONITOR_ENABLED` | `true` | Whether the monitor measures anything. |
-| `MONITOR_TOKEN` | | What a visitor presents, as a bearer token or as `?token=`. |
+| `MONITOR_TOKEN` | | What a visitor presents, as a bearer token. At least 32 characters. |
 | `MONITOR_SAMPLE_SECONDS` | `10` | How often a process samples its memory and runtime. |
 | `MONITOR_RETENTION_MINUTES` | `180` | How much history a process keeps. |
 | `MONITOR_SLOW_REQUEST_MS` | `500` | Past this, a request is listed as slow. |

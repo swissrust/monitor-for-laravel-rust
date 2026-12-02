@@ -41,8 +41,14 @@ fn impatient() -> Application {
     configure(&[("MONITOR_SLOW_REQUEST_MS", "20")]).create()
 }
 
-fn guarded() -> Application {
+const TOKEN: &str = "monitor-monitor-monitor-monitor-1";
+
+fn guarded_by_a_short_token() -> Application {
     configure(&[("APP_DEBUG", "false"), ("MONITOR_TOKEN", "s3cret")]).create()
+}
+
+fn guarded() -> Application {
+    configure(&[("APP_DEBUG", "false"), ("MONITOR_TOKEN", TOKEN)]).create()
 }
 
 fn sharing() -> Application {
@@ -254,9 +260,9 @@ async fn metrics_are_served_in_the_prometheus_format(app: Application) -> larave
 }
 
 #[laravel::test(app = guarded)]
-async fn the_dashboard_answers_only_to_the_token(app: Application) {
-    app.get("/_monitor").await.assert_not_found();
-    app.get("/_monitor/data?token=wrong!")
+async fn the_measurements_answer_only_to_the_token_in_the_header(app: Application) {
+    app.get("/_monitor/data").await.assert_not_found();
+    app.get(format!("/_monitor/data?token={TOKEN}"))
         .await
         .assert_not_found();
     app.get("/_monitor/metrics")
@@ -264,14 +270,29 @@ async fn the_dashboard_answers_only_to_the_token(app: Application) {
         .await
         .assert_not_found();
 
-    app.get("/_monitor?token=s3cret")
-        .await
-        .assert_ok()
-        .assert_see("Monitor");
-    app.get("/_monitor/metrics")
-        .header("authorization", "Bearer s3cret")
+    app.get("/_monitor/data")
+        .header("authorization", format!("Bearer {TOKEN}"))
         .await
         .assert_ok();
+    app.get("/_monitor/metrics")
+        .header("authorization", format!("Bearer {TOKEN}"))
+        .await
+        .assert_ok();
+    // The page holds no measurements. It asks for the token.
+    app.get("/_monitor")
+        .await
+        .assert_ok()
+        .assert_see("Monitor")
+        .assert_header("cache-control", "no-store");
+}
+
+#[laravel::test(app = guarded_by_a_short_token)]
+async fn a_token_that_could_be_guessed_opens_nothing(app: Application) {
+    app.get("/_monitor").await.assert_not_found();
+    app.get("/_monitor/data")
+        .header("authorization", "Bearer s3cret")
+        .await
+        .assert_not_found();
 }
 
 #[laravel::test(app = sharing)]

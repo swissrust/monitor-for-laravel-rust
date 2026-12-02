@@ -8,22 +8,39 @@ use crate::monitor::Monitor;
 use crate::sampler::read_others;
 use crate::snapshot::{Overview, Snapshot};
 
-/// Lets a request through when it presents `MONITOR_TOKEN`, or while `APP_DEBUG` is on. Anyone
-/// else gets a 404, which doesn't tell them that there is a monitor.
+/// Lets a request read the measurements when it presents `MONITOR_TOKEN` as a bearer token, or
+/// while `APP_DEBUG` is on. Anyone else gets a 404, which doesn't tell them that there is a
+/// monitor.
+///
+/// The token is only read from the `Authorization` header. In an address it would end up in
+/// access logs, the browser's history, and the `Referer` of the next page.
 #[middleware]
 pub async fn authorize(
     config: Section<MonitorConfig>,
     request: Request,
     next: Next,
 ) -> laravel::Result<Response> {
-    let token = config.token.as_deref().filter(|token| !token.is_empty());
-    let presented = request.bearer_token().or_else(|| token_in_query(&request));
-    let allowed = match (token, presented) {
+    let presented = match (config.usable_token(), request.bearer_token()) {
         (Some(token), Some(presented)) => same(token, presented),
         _ => false,
     };
 
-    if !allowed && !laravel::config::config().app.debug {
+    if !presented && !laravel::config::config().app.debug {
+        laravel::abort!(404);
+    }
+
+    Ok(next.run(request).await)
+}
+
+/// Lets a request reach the dashboard's page when there is a way in at all. The page holds no
+/// measurements: it asks for the token and reads them with it.
+#[middleware]
+pub async fn reach(
+    config: Section<MonitorConfig>,
+    request: Request,
+    next: Next,
+) -> laravel::Result<Response> {
+    if config.usable_token().is_none() && !laravel::config::config().app.debug {
         laravel::abort!(404);
     }
 
@@ -34,6 +51,9 @@ pub async fn authorize(
 pub async fn show() -> Response {
     Response::new(include_str!("../public/monitor.html"))
         .with_header("content-type", "text/html; charset=utf-8")
+        .with_header("cache-control", "no-store")
+        .with_header("referrer-policy", "no-referrer")
+        .with_header("x-frame-options", "DENY")
 }
 
 /// `GET /_monitor/data`: the snapshot of every process, as JSON.
@@ -66,14 +86,6 @@ pub(crate) async fn every_process(monitor: &Monitor) -> laravel::Result<Vec<Snap
         laravel::task::spawn_blocking(move || read_others(&directory, &own_id, fresh_for)).await?;
 
     Ok(std::iter::once(own).chain(others).collect())
-}
-
-fn token_in_query(request: &Request) -> Option<&str> {
-    request
-        .uri()
-        .query()?
-        .split('&')
-        .find_map(|pair| pair.strip_prefix("token="))
 }
 
 /// Compares in the same time wherever the first difference is.

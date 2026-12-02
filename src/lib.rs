@@ -17,7 +17,7 @@
 //! });
 //! ```
 //!
-//! The dashboard is at `/_monitor?token=...`, the same data as JSON at `/_monitor/data`, and in
+//! The dashboard is at `/_monitor`, which asks for the token, the same data as JSON at `/_monitor/data`, and in
 //! the Prometheus text format at `/_monitor/metrics`. [`MonitorConfig`] lists the `MONITOR_*`
 //! variables.
 //!
