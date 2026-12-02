@@ -1,0 +1,37 @@
+use laravel::config::Section;
+
+/// The monitor's configuration, read from the `MONITOR_*` environment variables.
+#[derive(Debug, Clone, Section)]
+pub struct MonitorConfig {
+    /// Whether the monitor measures anything.
+    #[env("MONITOR_ENABLED", default = true)]
+    pub enabled: bool,
+    /// What a visitor presents to read the dashboard and its endpoints, as a bearer token or as
+    /// the `token` query parameter. Without one, they answer only while `APP_DEBUG` is on.
+    #[env("MONITOR_TOKEN")]
+    pub token: Option<String>,
+    /// How often each process samples its memory and runtime, in seconds.
+    #[env("MONITOR_SAMPLE_SECONDS", default = 10)]
+    pub sample_seconds: u64,
+    /// How many minutes of history each process keeps.
+    #[env("MONITOR_RETENTION_MINUTES", default = 180)]
+    pub retention_minutes: usize,
+    /// How long a request may take before the monitor lists it as slow.
+    #[env("MONITOR_SLOW_REQUEST_MS", default = 500)]
+    pub slow_request_ms: u64,
+    /// How long a query may take before the monitor counts it as slow.
+    #[env("MONITOR_SLOW_QUERY_MS", default = 100)]
+    pub slow_query_ms: u64,
+    /// How long a request may hold its thread without yielding before the monitor counts it as
+    /// blocking.
+    #[env("MONITOR_BLOCKING_MS", default = 50)]
+    pub blocking_ms: u64,
+    /// Whether slow requests are listed with their path. Off by default, because a path may hold
+    /// a token or a person's ID; the route's pattern is always listed.
+    #[env("MONITOR_RECORD_PATHS", default = false)]
+    pub record_paths: bool,
+    /// Where processes share their snapshots, relative to the storage directory. `memory` shares
+    /// nothing, which is also what tests do when this is unset.
+    #[env("MONITOR_STORAGE")]
+    pub storage: Option<String>,
+}

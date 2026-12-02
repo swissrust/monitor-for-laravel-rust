@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Monitor</title>
+<style>
+:root {
+  color-scheme: light;
+  --page: #f6f5f2; --surface: #ffffff; --line: #e4e2dc; --grid: #eeece7;
+  --text: #191919; --muted: #666666; --faint: #8d8d8d;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894;
+  --critical: #dc3c3d; --warning: #fbb315; --good: #0aac23;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #111111; --surface: #191919; --line: #2e2e2e; --grid: #262626;
+    --text: #efefef; --muted: #9c9c9c; --faint: #777777;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--text); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px 24px; background: var(--surface); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
+h1 { font-size: 15px; margin: 0; letter-spacing: .02em; }
+h1 span { color: var(--muted); font-weight: 400; }
+select, button { font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 5px 9px; }
+button { cursor: pointer; }
+button[aria-pressed="true"] { background: var(--text); color: var(--surface); border-color: var(--text); }
+.spacer { flex: 1; }
+.note { color: var(--muted); font-size: 12px; }
+.badge { font-size: 12px; padding: 3px 8px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); }
+.badge.warn::before { content: "▲ "; color: var(--warning); }
+main { padding: 20px 24px 60px; max-width: 1500px; margin: 0 auto; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.tile, .card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+.tile { padding: 12px 14px; }
+.tile .label { color: var(--muted); font-size: 12px; }
+.tile .value { font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; margin-top: 2px; }
+.tile .value small { font-size: 13px; font-weight: 400; color: var(--muted); }
+.tile .sub { color: var(--muted); font-size: 12px; min-height: 17px; }
+.flag { color: var(--text); }
+.flag::before { content: "● "; color: var(--critical); }
+.charts { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.card { padding: 14px 16px; min-width: 0; }
+.card h2 { font-size: 13px; margin: 0; font-weight: 600; }
+.card .hint { color: var(--muted); font-size: 12px; margin: 1px 0 8px; }
+.legend { display: flex; gap: 14px; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+.legend i { display: inline-block; width: 10px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 5px; }
+.plot { position: relative; }
+svg { display: block; width: 100%; height: auto; overflow: visible; }
+svg text { fill: var(--faint); font-size: 10.5px; font-variant-numeric: tabular-nums; }
+.tip { position: absolute; pointer-events: none; background: var(--text); color: var(--surface); font-size: 12px; padding: 6px 9px; border-radius: 6px; white-space: nowrap; transform: translate(-50%, -100%); display: none; z-index: 3; font-variant-numeric: tabular-nums; }
+.tip b { font-weight: 600; }
+.tip i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 5px; }
+.empty { color: var(--muted); padding: 34px 0; text-align: center; font-size: 13px; }
+.tabs { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { text-align: right; padding: 7px 10px; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; white-space: normal; }
+th { font-size: 12px; font-weight: 500; color: var(--muted); cursor: pointer; user-select: none; position: sticky; top: 0; background: var(--surface); }
+th[aria-sort]::after { content: " ↓"; }
+td code, .sql { font-family: var(--mono); font-size: 12.5px; word-break: break-word; }
+td .where { color: var(--muted); font-size: 12px; display: block; }
+.share { display: inline-block; width: 60px; height: 6px; border-radius: 3px; background: var(--grid); vertical-align: middle; margin-left: 6px; overflow: hidden; }
+.share b { display: block; height: 100%; background: var(--s1); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Monitor <span id="role"></span></h1>
+  <select id="process" aria-label="Process"></select>
+  <span id="build"></span>
+  <span class="spacer"></span>
+  <span class="note" id="status">Loading…</span>
+  <button id="pause" aria-pressed="false">Pause</button>
+</header>
+<main>
+  <section class="tiles" id="tiles"></section>
+  <section class="charts" id="charts"></section>
+  <section class="card">
+    <div class="tabs" id="tabs"></div>
+    <div class="scroll" id="table"></div>
+  </section>
+</main>
+<script>
+const BOUNDS = [1, 2.5, 5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000];
+const token = new URLSearchParams(location.search).get("token");
+const state = { overview: null, process: null, tab: "routes", sort: {}, paused: false };
+const $ = (id) => document.getElementById(id);
+const esc = (text) => String(text ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+function quantile(histogram, share) {
+  const total = histogram.counts.reduce((a, b) => a + b, 0);
+  if (!total) return 0;
+  const rank = share * total;
+  let below = 0;
+  for (let i = 0; i < histogram.counts.length; i++) {
+    const count = histogram.counts[i];
+    if (count > 0 && below + count >= rank) {
+      const lower = i === 0 ? 0 : BOUNDS[i - 1];
+      const upper = Math.min(BOUNDS[i] ?? histogram.max_ms, histogram.max_ms);
+      return lower + Math.max(upper - lower, 0) * Math.min((rank - below) / count, 1);
+    }
+    below += count;
+  }
+  return histogram.max_ms;
+}
+const count = (histogram) => histogram.counts.reduce((a, b) => a + b, 0);
+function ms(value) {
+  if (value == null || Number.isNaN(value)) return "–";
+  if (value === 0) return "0 ms";
+  if (value >= 10000) return (value / 1000).toFixed(1) + " s";
+  if (value >= 1000) return (value / 1000).toFixed(2) + " s";
+  if (value >= 100) return value.toFixed(0) + " ms";
+  if (value >= 1) return value.toFixed(1) + " ms";
+  return value.toFixed(2) + " ms";
+}
+function bytes(value) {
+  if (value == null) return "–";
+  const units = ["B", "KB", "MB", "GB", "TB"];
+  let unit = 0;
+  while (value >= 1024 && unit < units.length - 1) { value /= 1024; unit++; }
+  return value.toFixed(value >= 100 || unit === 0 ? 0 : 1) + " " + units[unit];
+}
+const num = (value) => (value ?? 0).toLocaleString("en-US", { maximumFractionDigits: value < 10 ? 1 : 0 });
+const percent = (part, whole) => (whole ? ((part / whole) * 100).toFixed(part / whole < 0.1 ? 1 : 0) + "%" : "–");
+const clock = (at) => new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+const clockSeconds = (at) => new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+function ago(at) {
+  const seconds = Math.max(0, (Date.now() - at) / 1000);
+  if (seconds < 90) return Math.round(seconds) + " s";
+  if (seconds < 5400) return Math.round(seconds / 60) + " min";
+  if (seconds < 129600) return (seconds / 3600).toFixed(1) + " h";
+  return (seconds / 86400).toFixed(1) + " d";
+}
+
+function tiles(snapshot) {
+  const minutes = snapshot.minutes.slice(-5);
+  const sum = (key) => minutes.reduce((total, minute) => total + minute[key], 0);
+  const merged = { counts: BOUNDS.concat(0).map((_, i) => minutes.reduce((t, m) => t + m.duration.counts[i], 0)), max_ms: Math.max(0, ...minutes.map((m) => m.duration.max_ms)) };
+  const requests = sum("requests");
+  const samples = snapshot.samples;
+  const last = samples[samples.length - 1];
+  const first = samples[0];
+  const growth = last && first && last.memory_bytes != null && first.memory_bytes != null && samples.length > 1
+    ? last.memory_bytes - first.memory_bytes : null;
+  const span = minutes.length ? Math.max(1, minutes.length) : 1;
+  const list = [
+    ["Requests per minute", num(requests / span), "last " + minutes.length + " min · " + num(snapshot.totals.requests) + " in total"],
+    ["Error rate", percent(sum("errors"), requests), sum("errors") ? `<span class="flag">${num(sum("errors"))} failed</span>` : "no 5xx responses"],
+    ["p95 latency", ms(quantile(merged, 0.95)), "p50 " + ms(quantile(merged, 0.5)) + " · p99 " + ms(quantile(merged, 0.99))],
+    ["Blocking requests", num(sum("blocking")), sum("blocking") ? `<span class="flag">held a thread too long</span>` : "none in the last minutes"],
+    ["Memory", bytes(last?.memory_bytes), growth == null ? "waiting for samples" : (growth >= 0 ? "+" : "−") + bytes(Math.abs(growth)) + " in " + ago(first.at)],
+    ["Scheduler delay", last ? ms(last.scheduler_delay_ms) : "–", last ? num(last.alive_tasks) + " tasks · " + num(last.workers) + " threads" : ""],
+    ["In flight", num(snapshot.in_flight), "requests being handled"],
+    ["Uptime", ago(snapshot.process.started_at), "pid " + snapshot.process.pid],
+  ];
+  $("tiles").innerHTML = list.map(([label, value, sub]) =>
+    `<div class="tile"><div class="label">${label}</div><div class="value">${value}</div><div class="sub">${sub}</div></div>`).join("");
+}
+
+function niceMax(value) {
+  if (value <= 0) return 1;
+  const power = Math.pow(10, Math.floor(Math.log10(value)));
+  const scaled = value / power;
+  return (scaled <= 1 ? 1 : scaled <= 2 ? 2 : scaled <= 5 ? 5 : 10) * power;
+}
+
+// One y-axis per chart. `series` are [{ name, color, values }], all in the chart's one unit.
+function chart({ title, hint, points, series, format, time, bars }) {
+  const card = document.createElement("div");
+  card.className = "card";
+  const legend = series.length > 1
+    ? `<div class="legend">${series.map((s) => `<span><i style="background:${s.color}"></i>${s.name}</span>`).join("")}</div>` : "";
+  card.innerHTML = `<h2>${title}</h2><div class="hint">${hint}</div>${legend}`;
+  if (points.length < 2 && !bars || points.length < 1) {
+    card.insertAdjacentHTML("beforeend", `<div class="empty">Nothing measured yet.</div>`);
+    return card;
+  }
+  const W = 600, H = 170, left = 46, right = 8, top = 8, bottom = 20;
+  const start = points[0], end = points[points.length - 1];
+  const range = Math.max(end - start, bars ? 60000 : 1);
+  const x = (at) => left + ((at - start) / range) * (W - left - right - (bars ? 8 : 0)) + (bars ? 4 : 0);
+  const top_value = niceMax(Math.max(...series.flatMap((s) => s.values)));
+  const y = (value) => top + (1 - value / top_value) * (H - top - bottom);
+  let svg = "";
+  for (const tick of [0, 0.5, 1]) {
+    const at = y(top_value * tick);
+    svg += `<line x1="${left}" x2="${W - right}" y1="${at}" y2="${at}" stroke="var(--grid)"/>`;
+    svg += `<text x="${left - 6}" y="${at + 3.5}" text-anchor="end">${format(top_value * tick)}</text>`;
+  }
+  svg += `<text x="${left}" y="${H - 4}">${time(start)}</text><text x="${W - right}" y="${H - 4}" text-anchor="end">${time(end)}</text>`;
+  if (bars) {
+    const width = Math.max(1.5, Math.min(14, (W - left - right) / Math.max(range / 60000 + 1, 1) - 2));
+    series[0].values.forEach((value, i) => {
+      if (value <= 0) return;
+      const height = Math.max(1, y(0) - y(value));
+      svg += `<rect x="${x(points[i]) - width / 2}" y="${y(0) - height}" width="${width}" height="${height}" rx="${Math.min(2, width / 2)}" fill="${series[0].color}"/>`;
+    });
+  } else {
+    for (const s of series) {
+      const path = s.values.map((value, i) => `${i ? "L" : "M"}${x(points[i]).toFixed(1)},${y(value).toFixed(1)}`).join("");
+      svg += `<path d="${path}" fill="none" stroke="${s.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+    }
+  }
+  svg += `<line class="cross" y1="${top}" y2="${H - bottom}" stroke="var(--faint)" stroke-dasharray="3 3" visibility="hidden"/>`;
+  const plot = document.createElement("div");
+  plot.className = "plot";
+  plot.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${title}">${svg}</svg><div class="tip"></div>`;
+  const tip = plot.querySelector(".tip"), cross = plot.querySelector(".cross"), element = plot.querySelector("svg");
+  plot.addEventListener("pointermove", (event) => {
+    const box = element.getBoundingClientRect();
+    const at = ((event.clientX - box.left) / box.width) * W;
+    let nearest = 0;
+    points.forEach((point, i) => { if (Math.abs(x(point) - at) < Math.abs(x(points[nearest]) - at)) nearest = i; });
+    cross.setAttribute("x1", x(points[nearest])); cross.setAttribute("x2", x(points[nearest])); cross.setAttribute("visibility", "visible");
+    tip.innerHTML = `<b>${time(points[nearest], true)}</b><br>` + series.map((s) =>
+      `<i style="background:${s.color}"></i>${series.length > 1 ? s.name + " " : ""}${format(s.values[nearest])}`).join("<br>");
+    tip.style.display = "block";
+    tip.style.left = Math.min(Math.max((x(points[nearest]) / W) * box.width, 60), box.width - 60) + "px";
+    tip.style.top = "0px";
+  });
+  plot.addEventListener("pointerleave", () => { tip.style.display = "none"; cross.setAttribute("visibility", "hidden"); });
+  card.append(plot);
+  return card;
+}
+
+function charts(snapshot) {
+  const minutes = snapshot.minutes, samples = snapshot.samples;
+  const at = minutes.map((m) => m.at), sampled = samples.map((s) => s.at);
+  const minute = (value, exact) => clock(value), second = (value, exact) => (exact ? clockSeconds(value) : clock(value));
+  const s1 = "var(--s1)", s2 = "var(--s2)", s3 = "var(--s3)";
+  const list = [
+    { title: "Requests", hint: "Finished per minute", points: at, bars: true, format: num, time: minute,
+      series: [{ name: "Requests", color: s1, values: minutes.map((m) => m.requests) }] },
+    { title: "Latency", hint: "How long requests took, per minute", points: at, format: ms, time: minute,
+      series: [{ name: "p50", color: s1, values: minutes.map((m) => quantile(m.duration, 0.5)) },
+               { name: "p95", color: s2, values: minutes.map((m) => quantile(m.duration, 0.95)) },
+               { name: "p99", color: s3, values: minutes.map((m) => quantile(m.duration, 0.99)) }] },
+    { title: "Errors", hint: "Responses with a 5xx status, per minute", points: at, bars: true, format: num, time: minute,
+      series: [{ name: "Errors", color: "var(--critical)", values: minutes.map((m) => m.errors) }] },
+    { title: "Blocking requests", hint: "Requests that held a thread past the limit, per minute", points: at, bars: true, format: num, time: minute,
+      series: [{ name: "Blocking", color: s2, values: minutes.map((m) => m.blocking) }] },
+    { title: "Memory", hint: "Held in RAM. A line that only climbs is a leak.", points: sampled, format: bytes, time: second,
+      series: [{ name: "Memory", color: s1, values: samples.map((s) => s.memory_bytes ?? 0) }] },
+    { title: "Scheduler delay", hint: "How long a new task waited for a thread", points: sampled, format: ms, time: second,
+      series: [{ name: "Delay", color: s1, values: samples.map((s) => s.scheduler_delay_ms) }] },
+    { title: "Alive tasks", hint: "Tasks on the runtime. Growth without traffic is a task leak.", points: sampled, format: num, time: second,
+      series: [{ name: "Tasks", color: s1, values: samples.map((s) => s.alive_tasks) }] },
+    { title: "Jobs and scheduled tasks", hint: "Finished per minute", points: at, bars: true, format: num, time: minute,
+      series: [{ name: "Runs", color: s1, values: minutes.map((m) => m.work) }] },
+  ];
+  $("charts").replaceChildren(...list.map(chart));
+}
+
+const TABLES = {
+  routes: {
+    label: "Routes", rows: (s) => s.routes, by: "total",
+    columns: [
+      ["route", "Route", (r) => `<code>${esc(r.route)}</code>`, (r) => r.route],
+      ["requests", "Requests", (r) => num(r.requests), (r) => r.requests],
+      ["errors", "Errors", (r) => (r.errors ? `<span class="flag">${num(r.errors)}</span>` : "0"), (r) => r.errors],
+      ["p50", "p50", (r) => ms(quantile(r.duration, 0.5)), (r) => quantile(r.duration, 0.5)],
+      ["p95", "p95", (r) => ms(quantile(r.duration, 0.95)), (r) => quantile(r.duration, 0.95)],
+      ["p99", "p99", (r) => ms(quantile(r.duration, 0.99)), (r) => quantile(r.duration, 0.99)],
+      ["max", "Max", (r) => ms(r.duration.max_ms), (r) => r.duration.max_ms],
+      ["busy", "On the thread", (r) => `${percent(r.busy_ms, r.duration.sum_ms)}<span class="share"><b style="width:${Math.min(100, (r.busy_ms / (r.duration.sum_ms || 1)) * 100)}%"></b></span>`, (r) => r.busy_ms / (r.duration.sum_ms || 1)],
+      ["poll", "Longest hold", (r) => ms(r.longest_poll_ms), (r) => r.longest_poll_ms],
+      ["blocking", "Blocking", (r) => (r.blocking ? `<span class="flag">${num(r.blocking)}</span>` : "0"), (r) => r.blocking],
+      ["queries", "Queries / request", (r) => num(r.queries / (r.requests || 1)), (r) => r.queries / (r.requests || 1)],
+      ["total", "Total time", (r) => ms(r.duration.sum_ms), (r) => r.duration.sum_ms],
+    ],
+  },
+  slow: {
+    label: "Slow requests", rows: (s) => s.slow_requests, by: "at",
+    columns: [
+      ["route", "Route", (r) => `<code>${esc(r.route)}</code>${r.path ? `<span class="where">${esc(r.path)}</span>` : ""}`, (r) => r.route],
+      ["at", "When", (r) => clockSeconds(r.at), (r) => r.at],
+      ["status", "Status", (r) => r.status, (r) => r.status],
+      ["duration", "Duration", (r) => ms(r.duration_ms), (r) => r.duration_ms],
+      ["busy", "On the thread", (r) => ms(r.busy_ms), (r) => r.busy_ms],
+      ["poll", "Longest hold", (r) => ms(r.longest_poll_ms), (r) => r.longest_poll_ms],
+      ["queries", "Queries", (r) => num(r.queries), (r) => r.queries],
+      ["db", "Database", (r) => ms(r.db_ms), (r) => r.db_ms],
+    ],
+  },
+  queries: {
+    label: "Queries", rows: (s) => s.queries, by: "total",
+    columns: [
+      ["sql", "Statement", (r) => `<span class="sql">${esc(r.sql)}</span><span class="where">${esc(r.location)} · ${esc(r.connection)}</span>`, (r) => r.sql],
+      ["count", "Runs", (r) => num(r.count), (r) => r.count],
+      ["avg", "Average", (r) => ms(r.total_ms / (r.count || 1)), (r) => r.total_ms / (r.count || 1)],
+      ["max", "Max", (r) => ms(r.max_ms), (r) => r.max_ms],
+      ["slow", "Slow", (r) => (r.slow ? `<span class="flag">${num(r.slow)}</span>` : "0"), (r) => r.slow],
+      ["total", "Total time", (r) => ms(r.total_ms), (r) => r.total_ms],
+    ],
+  },
+  work: {
+    label: "Jobs and tasks", rows: (s) => s.work, by: "total",
+    columns: [
+      ["name", "Name", (r) => `<code>${esc(r.name)}</code><span class="where">${r.kind === "job" ? "job" : "scheduled task"}</span>`, (r) => r.name],
+      ["runs", "Runs", (r) => num(r.runs), (r) => r.runs],
+      ["failed", "Failed", (r) => (r.failed ? `<span class="flag">${num(r.failed)}</span>` : "0"), (r) => r.failed],
+      ["p50", "p50", (r) => ms(quantile(r.duration, 0.5)), (r) => quantile(r.duration, 0.5)],
+      ["p95", "p95", (r) => ms(quantile(r.duration, 0.95)), (r) => quantile(r.duration, 0.95)],
+      ["max", "Max", (r) => ms(r.duration.max_ms), (r) => r.duration.max_ms],
+      ["total", "Total time", (r) => ms(r.duration.sum_ms), (r) => r.duration.sum_ms],
+    ],
+  },
+};
+
+function table(snapshot) {
+  $("tabs").innerHTML = Object.entries(TABLES).map(([key, t]) =>
+    `<button data-tab="${key}" aria-pressed="${key === state.tab}">${t.label} <span class="note">${t.rows(snapshot).length}</span></button>`).join("");
+  const definition = TABLES[state.tab];
+  const by = state.sort[state.tab] ?? definition.by;
+  const column = definition.columns.find(([key]) => key === by);
+  const rows = [...definition.rows(snapshot)].sort((a, b) => {
+    const [left, right] = [column[3](a), column[3](b)];
+    return typeof left === "string" ? left.localeCompare(right) : right - left;
+  });
+  if (!rows.length) { $("table").innerHTML = `<div class="empty">Nothing measured yet.</div>`; return; }
+  $("table").innerHTML = `<table><thead><tr>${definition.columns.map(([key, label]) =>
+    `<th data-sort="${key}"${key === by ? ' aria-sort="descending"' : ""}>${label}</th>`).join("")}</tr></thead><tbody>${rows.slice(0, 200).map((row) =>
+    `<tr>${definition.columns.map(([, , cell]) => `<td>${cell(row)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+}
+
+function render() {
+  const overview = state.overview;
+  if (!overview) return;
+  const snapshot = overview.processes.find((p) => p.process.id === state.process) ?? overview.processes[0];
+  state.process = snapshot.process.id;
+  $("process").innerHTML = overview.processes.map((p) =>
+    `<option value="${esc(p.process.id)}"${p.process.id === state.process ? " selected" : ""}>${esc(p.process.role)} · pid ${p.process.pid}</option>`).join("");
+  $("process").hidden = overview.processes.length < 2;
+  $("role").textContent = overview.processes.length < 2 ? "· " + snapshot.process.role : "";
+  $("build").innerHTML = snapshot.process.debug_build ? `<span class="badge warn" title="A debug build runs several times slower than a release build.">debug build</span>` : "";
+  tiles(snapshot); charts(snapshot); table(snapshot);
+}
+
+async function load() {
+  if (state.paused) return;
+  try {
+    const response = await fetch("/_monitor/data" + (token ? "?token=" + encodeURIComponent(token) : ""), { headers: { accept: "application/json" } });
+    if (!response.ok) throw new Error(response.status);
+    state.overview = await response.json();
+    $("status").textContent = "Updated " + clockSeconds(Date.now());
+    render();
+  } catch (error) {
+    $("status").textContent = "Couldn't load (" + error.message + ")";
+  }
+}
+
+$("process").addEventListener("change", (event) => { state.process = event.target.value; render(); });
+$("pause").addEventListener("click", (event) => {
+  state.paused = !state.paused;
+  event.target.setAttribute("aria-pressed", state.paused);
+  event.target.textContent = state.paused ? "Resume" : "Pause";
+  if (!state.paused) load();
+});
+$("tabs").addEventListener("click", (event) => {
+  const tab = event.target.closest("[data-tab]");
+  if (tab) { state.tab = tab.dataset.tab; render(); }
+});
+$("table").addEventListener("click", (event) => {
+  const header = event.target.closest("[data-sort]");
+  if (header) { state.sort[state.tab] = header.dataset.sort; render(); }
+});
+load();
+setInterval(load, 5000);
+</script>
+</body>
+</html>
