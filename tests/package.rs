@@ -303,3 +303,53 @@ async fn processes_share_their_snapshots_through_the_storage_directory(
 
     Ok(())
 }
+
+fn reporting() -> Application {
+    configure(&[
+        ("APP_NAME", "Shop"),
+        ("MONITOR_MAIL_TO", "ops@shop.example"),
+        ("MCP_TOKEN", "agent"),
+    ])
+    .with_providers(|providers| {
+        providers.add(mcp::McpServiceProvider);
+    })
+    .create()
+}
+
+#[laravel::test(app = reporting)]
+async fn the_summary_is_printed_mailed_and_told_to_agents(app: Application) {
+    let notifications = laravel::notification::fake();
+    app.get("/users/1").await.assert_ok();
+    app.get("/users/2").await.assert_ok();
+
+    let report = app.command("monitor:report --mail").await;
+    let answer: serde_json::Value = app
+        .post("/api/mcp")
+        .header("authorization", "Bearer agent")
+        .json(serde_json::json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": { "name": "monitor_summary" } }))
+        .await
+        .assert_ok()
+        .json();
+
+    report.assert_successful();
+    report.assert_output_contains("requests");
+    report.assert_output_contains("95th percentile");
+    notifications.assert_sent_where::<monitor::SummaryNotification>(|sent| {
+        let mail = sent.mail().expect("an email");
+
+        mail.subject().starts_with("[Shop] Monitor: ")
+            && mail
+                .text()
+                .is_some_and(|text| text.contains("median duration"))
+            && mail
+                .html()
+                .is_some_and(|html| html.contains("95th percentile"))
+    });
+    assert!(
+        answer["result"]["structuredContent"]["requests"]
+            .as_u64()
+            .expect("requests")
+            >= 2
+    );
+    assert!(mcp::skills().iter().any(|(name, _)| name == "monitor"));
+}

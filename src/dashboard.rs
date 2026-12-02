@@ -54,7 +54,7 @@ pub async fn metrics(monitor: Inject<Monitor>) -> laravel::Result<Response> {
 }
 
 /// This process's snapshot first, then those the other processes shared.
-async fn every_process(monitor: &Monitor) -> laravel::Result<Vec<Snapshot>> {
+pub(crate) async fn every_process(monitor: &Monitor) -> laravel::Result<Vec<Snapshot>> {
     let own = monitor.snapshot();
     let Some(directory) = monitor.directory() else {
         return Ok(vec![own]);

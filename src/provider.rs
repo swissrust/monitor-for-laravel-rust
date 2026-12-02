@@ -36,6 +36,10 @@ impl ServiceProvider for MonitorServiceProvider {
             return;
         }
 
+        app.discover(env!("CARGO_CRATE_NAME"));
+        crate::tools::register();
+        mcp::skill("monitor", include_str!("../skills/monitor/SKILL.md"));
+
         let monitor = Monitor::new(&config, directory_of(app.config(), &config));
 
         app.instance(monitor.clone());

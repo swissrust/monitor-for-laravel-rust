@@ -34,4 +34,8 @@ pub struct MonitorConfig {
     /// nothing, which is also what tests do when this is unset.
     #[env("MONITOR_STORAGE")]
     pub storage: Option<String>,
+    /// Who receives the summary by email when `monitor:report` runs with `--mail`: one or more
+    /// addresses, separated by commas.
+    #[env("MONITOR_MAIL_TO")]
+    pub mail_to: Option<String>,
 }

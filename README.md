@@ -145,6 +145,38 @@ scrape_configs:
 
 Every sample also carries `pid` and `role`.
 
+## Summary
+
+`monitor:report` prints what the monitor measured, over all processes and the time it remembers (`MONITOR_RETENTION_MINUTES`): requests, error rate, median and percentiles, queries, failed jobs, memory, and the slowest routes and queries.
+
+```sh
+laravel monitor:report
+laravel monitor:report --json
+```
+
+```rust
+let summary = monitor::summary().await?;
+
+summary.error_rate();   // in percent
+summary.p95_ms;
+summary.slowest_routes; // by their 95th percentile
+```
+
+### By email
+
+With `--mail`, the summary is sent to the addresses in `MONITOR_MAIL_TO`, through the framework's [notifications](https://laravel.com/rust/docs/notifications) and your application's mailer:
+
+```ini
+MONITOR_MAIL_TO=ops@example.com
+MONITOR_RETENTION_MINUTES=1440
+```
+
+```rust
+schedule.command("monitor:report --mail").daily_at("07:00");
+```
+
+With a retention of 1440 minutes, the summary covers a day. It covers the processes that are running when it is sent: what a process measured is gone when it restarts. `--mail-to` sends to other addresses. To notify your own `User`, write a notification in your application and build its email with `monitor::SummaryNotification::new(summary).message()`.
+
 ## Several processes
 
 Each process measures itself. Every ten seconds it writes its snapshot to `storage/monitor`, so the server that answers the dashboard also shows the queue workers and other servers that share that directory, and serves their metrics. Pick the process in the dashboard's header.
@@ -191,6 +223,22 @@ The monitor never stores bound query values, headers, bodies, or the session. It
 cargo test
 cargo clippy --all-targets -- -D warnings
 ```
+
+## AI agents
+
+With [MCP for Laravel Rust](https://github.com/swissrust/mcp-for-laravel-rust) in your application, Claude Code and other agents can use the package:
+
+```sh
+cargo add mcp-for-laravel-rust
+laravel mcp:install
+```
+
+| Tool | |
+| --- | --- |
+| `monitor_summary` | Requests, errors, response times, and the slowest routes and queries |
+| `monitor_slow_requests` | The slowest recent requests |
+
+`mcp:install` also writes a [skill](skills/monitor/SKILL.md) that tells coding agents how to use this package.
 
 ## License
 

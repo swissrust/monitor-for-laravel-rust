@@ -29,6 +29,15 @@ impl Histogram {
         self.max_ms = self.max_ms.max(ms);
     }
 
+    /// Adds what another histogram counted.
+    pub fn merge(&mut self, other: &Self) {
+        for (count, added) in self.counts.iter_mut().zip(other.counts) {
+            *count += added;
+        }
+        self.sum_ms += other.sum_ms;
+        self.max_ms = self.max_ms.max(other.max_ms);
+    }
+
     /// How many durations were counted.
     pub fn count(&self) -> u64 {
         self.counts.iter().sum()

@@ -51,13 +51,16 @@ pub mod middleware;
 mod monitor;
 mod prometheus;
 mod provider;
+mod report;
 mod sampler;
 mod snapshot;
+mod tools;
 
 pub use config::MonitorConfig;
 pub use histogram::{BOUNDS_MS, Histogram};
 pub use monitor::Monitor;
 pub use provider::MonitorServiceProvider;
+pub use report::{Recipient, Summary, SummaryNotification, summary};
 pub use snapshot::{
     Minute, Overview, Process, QueryStats, RouteStats, Sample, SlowRequest, Snapshot, Totals,
     WorkKind, WorkStats,
