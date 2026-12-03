@@ -3,7 +3,6 @@ use std::time::Instant;
 
 use laravel::container::Inject;
 use laravel::http::{Next, Request, Response, middleware};
-use laravel::routing::CurrentRoute;
 
 use crate::measure::{Current, Measured};
 use crate::monitor::{Finished, Monitor};
@@ -48,9 +47,7 @@ pub async fn measure_request(monitor: Inject<Monitor>, request: Request, next: N
 /// Tells the monitor which route the request matched, which only the innermost middleware knows.
 #[middleware]
 pub async fn name_route(request: Request, next: Next) -> Response {
-    if let (Some(current), Some(route)) =
-        (Current::of_this_task(), request.extension::<CurrentRoute>())
-    {
+    if let (Some(current), Some(route)) = (Current::of_this_task(), request.current_route()) {
         current.name_route(route.uri());
     }
 

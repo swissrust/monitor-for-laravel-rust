@@ -2,6 +2,10 @@
 
 All notable changes to this package are documented here. The package follows [semantic versioning](https://semver.org).
 
+## 1.0.2
+
+- Works with Laravel for Rust 0.1.5, which keeps the matched route in a new place: requests are counted under their route again, instead of under "(no route)".
+
 ## 1.0.1
 
 Security fixes from an audit of the package, and the first version numbered as stable.
