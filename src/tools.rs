@@ -13,6 +13,7 @@ pub(crate) fn register() {
              percentile), database queries, failed jobs, memory, and its slowest routes and queries, over the \
              time the monitor remembers and all of its processes.",
         )
+        .requires("monitor.read")
         .handle(|_| async move { Ok(json!(crate::summary().await.map_err(|error| error.to_string())?)) }),
     );
 
@@ -23,6 +24,7 @@ pub(crate) fn register() {
              busy, and its database queries. Use it to find out why the application is slow.",
         )
         .optional_number("limit", "How many at most. 20 when left out.")
+        .requires("monitor.read")
         .handle(|arguments| async move {
             let monitor = laravel::container::resolve::<Monitor>().await.map_err(|error| error.to_string())?;
             let snapshots = crate::dashboard::every_process(&monitor).await.map_err(|error| error.to_string())?;

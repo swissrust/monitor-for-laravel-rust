@@ -2,6 +2,11 @@
 
 All notable changes to this package are documented here. The package follows [semantic versioning](https://semver.org).
 
+## 1.1.0
+
+- The tools for agents need an ability from callers with a token of their own: `monitor.read` for `monitor_summary`, `monitor_slow_requests`. Nothing changes for `MCP_TOKEN` and for `mcp:serve`.
+- Needs MCP for Laravel Rust 1.2.
+
 ## 1.0.2
 
 - Works with Laravel for Rust 0.1.5, which keeps the matched route in a new place: requests are counted under their route again, instead of under "(no route)".

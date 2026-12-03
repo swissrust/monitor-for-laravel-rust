@@ -240,6 +240,8 @@ laravel mcp:install
 | `monitor_summary` | Requests, errors, response times, and the slowest routes and queries |
 | `monitor_slow_requests` | The slowest recent requests |
 
+A caller with a token of its own (`MCP_TOKENS`) needs an ability for these tools: `monitor.read` for `monitor_summary`, `monitor_slow_requests`. The owner of `MCP_TOKEN` and `mcp:serve` at the terminal may call them all.
+
 `mcp:install` also writes a [skill](skills/monitor/SKILL.md) that tells coding agents how to use this package.
 
 ## License
