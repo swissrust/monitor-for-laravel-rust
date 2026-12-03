@@ -22,7 +22,8 @@ const LISTED: usize = 5;
 pub struct Summary {
     /// How many processes reported.
     pub processes: usize,
-    /// How many minutes the numbers cover: at most `MONITOR_RETENTION_MINUTES`.
+    /// How many minutes the numbers cover: the distinct minutes in which any process had work.
+    /// Each process keeps `MONITOR_RETENTION_MINUTES` of its own, so across processes it can be more.
     pub minutes: usize,
     /// How many requests were answered.
     pub requests: u64,
