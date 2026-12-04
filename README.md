@@ -122,7 +122,7 @@ Without a token, the dashboard answers only on your own machine: while `APP_DEBU
 An application without a database disables the default feature:
 
 ```toml
-monitor-for-laravel-rust = { version = "1", default-features = false }
+monitor-for-laravel-rust = { version = "2", default-features = false }
 ```
 
 ## What it measures
